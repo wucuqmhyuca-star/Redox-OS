@@ -242,7 +242,7 @@ if [ -n "${COOKBOOK_VERBOSE_CMD}" ]; then
 COOKBOOK_NINJA_FLAGS+=(--verbose)
 fi
 
-COOKBOOK_MAKE="make"
+COOKBOOK_MAKE=${COOKBOOK_MAKE:-make}
 
 function cookbook_configure {
     "${COOKBOOK_CONFIGURE}" "${COOKBOOK_CONFIGURE_FLAGS[@]}" "$@"
@@ -445,14 +445,10 @@ pub(crate) static BUILD_POSTSCRIPT: &str = r#"
 # do not strip debug symbols
 STRIP_ARGS="--strip-debug"
 
-if [[ "$REDOXER_USE_CLANG" = "1" || "$REDOXER_USE_CLANG" = "true" ]]; then
-    STRIP="llvm-strip"
-    # clang 21 does not support verbose flag, only 23 or above
-    # [ -n "${COOKBOOK_VERBOSE_CMD}" ] && STRIP_ARGS+=" --verbose"
-else
-    STRIP="${GNU_TARGET}-strip"
+if $STRIP | grep -qv 'elfutils'; then 
     [ -n "${COOKBOOK_VERBOSE_CMD}" ] && STRIP_ARGS+=" -v"
 fi
+
 
 strip_directory() {
   local target_dir="$1"
