@@ -117,6 +117,38 @@ ifeq ($(PREFIX_BINARY),1)
 # PREFIX_BINARY FOR LINUX -----------------------------------------
 ifneq ($(HOSTED_REDOX),1)
 
+# static.redox-os.org is Cloudflare-blocked for datacenter IPs (GitHub
+# Actions runners included), so the three install tarballs cannot be
+# downloaded there. The official docker.io/redoxos/redoxer image contains
+# the same merged sysroot (its build runs `redoxer toolchain`); fetch that
+# layer from Docker Hub instead. See scripts/fetch-redoxer-toolchain.py.
+# Set PREFIX_TOOLCHAIN_SOURCE=static to restore the upstream download.
+PREFIX_TOOLCHAIN_SOURCE?=redoxer
+
+ifeq ($(PREFIX_TOOLCHAIN_SOURCE),redoxer)
+
+$(PREFIX)/.redoxer-toolchain.tag: | $(CONTAINER_TAG)
+ifeq ($(PODMAN_BUILD),1)
+	$(PODMAN_RUN) make $@
+else
+	mkdir -p "$(@D)"
+	python3 scripts/fetch-redoxer-toolchain.py --dest "$(PREFIX)/.redoxer-toolchain"
+	touch $@
+endif
+
+# The redoxer tree is the merged sysroot; hardlink it as each install so
+# the sysroot merge rule above works unchanged at no extra disk cost.
+$(PREFIX)/gcc-install $(PREFIX)/rust-install $(PREFIX)/clang-install: $(PREFIX)/.redoxer-toolchain.tag | $(CONTAINER_TAG)
+ifeq ($(PODMAN_BUILD),1)
+	$(PODMAN_RUN) make $@
+else
+	rm -rf "$@"
+	cp -al "$(PREFIX)/.redoxer-toolchain" "$@"
+	touch "$@"
+endif
+
+else
+
 $(PREFIX)/%.tar.gz: | $(CONTAINER_TAG)
 ifeq ($(PODMAN_BUILD),1)
 	$(PODMAN_RUN) make $@
@@ -135,6 +167,8 @@ else
 	tar --extract --file "$<" --directory "$@.partial" --no-same-owner --strip-components=1
 	touch "$@.partial"
 	mv "$@.partial" "$@"
+endif
+
 endif
 
 # PREFIX_BINARY FOR REDOX -----------------------------------------

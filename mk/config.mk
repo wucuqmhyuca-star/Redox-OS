@@ -90,6 +90,39 @@ ifeq (,$(shell command -v sccache))
 endif
 endif
 
+# gitlab.redox-os.org is Cloudflare-blocked for datacenter IPs (GitHub
+# Actions runners included), but Cargo.lock files and .gitmodules in the
+# build closure still reference it. Rewrite those URLs to GitHub mirrors
+# for every git/cargo subprocess via git's environment config; pinned
+# SHAs are content-addressed and were verified present in the mirrors.
+# Longest insteadOf prefix wins, so official mirrors beat the general
+# redox-unofficial-mirrors fallback. CARGO_NET_GIT_FETCH_WITH_CLI makes
+# cargo honour insteadOf (libgit2 does not reliably).
+export CARGO_NET_GIT_FETCH_WITH_CLI=true
+export GIT_CONFIG_COUNT=11
+export GIT_CONFIG_KEY_0=url.https://github.com/redox-unofficial-mirrors/.insteadOf
+export GIT_CONFIG_VALUE_0=https://gitlab.redox-os.org/redox-os/
+export GIT_CONFIG_KEY_1=url.https://github.com/redox-os/kernel.insteadOf
+export GIT_CONFIG_VALUE_1=https://gitlab.redox-os.org/redox-os/kernel
+export GIT_CONFIG_KEY_2=url.https://github.com/redox-os/relibc.insteadOf
+export GIT_CONFIG_VALUE_2=https://gitlab.redox-os.org/redox-os/relibc
+export GIT_CONFIG_KEY_3=url.https://github.com/redox-os/uefi.insteadOf
+export GIT_CONFIG_VALUE_3=https://gitlab.redox-os.org/redox-os/uefi
+export GIT_CONFIG_KEY_4=url.https://github.com/redox-os/libextra.insteadOf
+export GIT_CONFIG_VALUE_4=https://gitlab.redox-os.org/redox-os/libextra
+export GIT_CONFIG_KEY_5=url.https://github.com/redox-os/calc.insteadOf
+export GIT_CONFIG_VALUE_5=https://gitlab.redox-os.org/redox-os/calc
+export GIT_CONFIG_KEY_6=url.https://github.com/redox-os/liner.insteadOf
+export GIT_CONFIG_VALUE_6=https://gitlab.redox-os.org/redox-os/liner
+export GIT_CONFIG_KEY_7=url.https://github.com/redox-os/small.insteadOf
+export GIT_CONFIG_VALUE_7=https://gitlab.redox-os.org/redox-os/small
+export GIT_CONFIG_KEY_8=url.https://github.com/redox-os/ring.insteadOf
+export GIT_CONFIG_VALUE_8=https://gitlab.redox-os.org/redox-os/ring
+export GIT_CONFIG_KEY_9=url.https://github.com/redox-os/openlibm.insteadOf
+export GIT_CONFIG_VALUE_9=https://gitlab.redox-os.org/redox-os/openlibm
+export GIT_CONFIG_KEY_10=url.https://github.com/redox-unofficial-mirrors/andypython-object.insteadOf
+export GIT_CONFIG_VALUE_10=https://gitlab.redox-os.org/andypython/object
+
 ifeq ($(REPO_APPSTREAM),1)
 	export COOKBOOK_APPSTREAM=true
 endif
