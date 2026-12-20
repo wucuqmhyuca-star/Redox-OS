@@ -199,10 +199,14 @@ jobs:
 
       # Cook only base (+ package deps: redoxfs) — no ISO, no desktop
       # packages. CONFIG_NAME=desktop just supplies the cookbook config
-      # (also the default). tee + default shell pipefail keep make's exit
-      # status; the log is uploaded only on failure.
+      # (also the default). `set -euo pipefail` is REQUIRED: GitHub's
+      # default run shell is `bash -e` WITHOUT pipefail, so `make | tee`
+      # alone would mask a failed cook behind a green step (audit5-c);
+      # with it, make's exit status is preserved and the failure-only
+      # log upload below actually fires.
       - name: Build base recipe and drivers
         run: |
+          set -euo pipefail
           make ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 FSTOOLS_NO_MOUNT=1 r.base,--with-package-deps 2>&1 | tee check-base.log
 
       - name: Upload build log (failure only)
