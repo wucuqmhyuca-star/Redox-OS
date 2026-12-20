@@ -1,0 +1,154 @@
+--- a/src/os/bios/disk.rs
++++ b/src/os/bios/disk.rs
+@@ -6,9 +6,14 @@
+ 
+ const SECTOR_SIZE: u64 = 512;
+ const BLOCKS_PER_SECTOR: u64 = BLOCK_SIZE / SECTOR_SIZE;
+-// 128 sectors is the amount allocated for DISK_BIOS_ADDR
+-// 127 sectors is the maximum for many BIOSes
+-const MAX_SECTORS: u64 = 127;
++// 128 sectors is the amount allocated for DISK_BIOS_ADDR.
++// Some old BIOS USB mass-storage emulation (e.g. Dell OptiPlex 755)
++// fails large int13 transfers with AH=0x04, so cap transfers at
++// 32 sectors (16 KiB) per read.
++const MAX_SECTORS: u64 = 32;
++// Transient int13 read errors are common on USB emulation; reset
++// the disk and retry before giving up.
++const MAX_RETRIES: u32 = 5;
+ const MAX_BLOCKS: u64 = MAX_SECTORS * SECTOR_SIZE / BLOCK_SIZE;
+ 
+ #[allow(dead_code)]
+@@ -85,6 +90,62 @@
+             chs_opt,
+         }
+     }
++
++    // BIOS int13 AH=0x00: reset disk system. Standard recovery
++    // step after a failed read before retrying it.
++    unsafe fn reset_disk(&mut self) {
++        unsafe {
++            let mut data = ThunkData::new();
++            data.eax = 0x0000;
++            data.edx = self.boot_disk as u32;
++            data.with(self.thunk13);
++        }
++    }
++
++    // One int13 read attempt for a chunk; returns AH status
++    // (0 = success). Uses AH=0x42 EDD extended read, or
++    // AH=0x02 CHS read when extensions are unavailable.
++    unsafe fn read_chunk(&mut self, dap: &DiskAddressPacket) -> u32 {
++        unsafe {
++            if let Some((_, h_max, s_max)) = self.chs_opt {
++                let s = (dap.address % s_max as u64) + 1;
++                assert!(s <= 63, "invalid sector {s}");
++
++                let tmp = dap.address / s_max as u64;
++                let h = tmp % h_max as u64;
++                assert!(h <= 255, "invalid head {h}");
++
++                let c = tmp / h_max as u64;
++                assert!(c <= 1023, "invalid cylinder {c}");
++
++                let mut data = ThunkData::new();
++                data.eax = 0x0200 | (dap.sectors as u32);
++                data.ebx = dap.buffer as u32;
++                data.ecx =
++                    (s as u32) | (((c as u32) & 0xFF) << 8) | ((((c as u32) >> 8) & 0x3) << 6);
++                data.edx = (self.boot_disk as u32) | ((h as u32) << 8);
++                data.es = dap.segment;
++
++                data.with(self.thunk13);
++
++                ({ data.eax } >> 8) & 0xFF
++            } else {
++                // Rewrite the packet each attempt: the BIOS may
++                // modify the sector count on a failed transfer.
++                ptr::write(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket, *dap);
++
++                let mut data = ThunkData::new();
++                data.eax = 0x4200;
++                data.edx = self.boot_disk as u32;
++                data.esi = DISK_ADDRESS_PACKET_ADDR as u32;
++
++                data.with(self.thunk13);
++
++                //TODO: check blocks transferred
++                ({ data.eax } >> 8) & 0xFF
++            }
++        }
++    }
+ }
+ 
+ impl Disk for DiskBios {
+@@ -111,46 +172,30 @@
+                     chunk.len() as u64 / BLOCK_SIZE,
+                 );
+ 
+-                if let Some((_, h_max, s_max)) = self.chs_opt {
+-                    let s = (dap.address % s_max as u64) + 1;
+-                    assert!(s <= 63, "invalid sector {s}");
+-
+-                    let tmp = dap.address / s_max as u64;
+-                    let h = tmp % h_max as u64;
+-                    assert!(h <= 255, "invalid head {h}");
+-
+-                    let c = tmp / h_max as u64;
+-                    assert!(c <= 1023, "invalid cylinder {c}");
+-
+-                    let mut data = ThunkData::new();
+-                    data.eax = 0x0200 | (dap.sectors as u32);
+-                    data.ebx = dap.buffer as u32;
+-                    data.ecx =
+-                        (s as u32) | (((c as u32) & 0xFF) << 8) | ((((c as u32) >> 8) & 0x3) << 6);
+-                    data.edx = (self.boot_disk as u32) | ((h as u32) << 8);
+-                    data.es = dap.segment;
+-
+-                    data.with(self.thunk13);
+-
+-                    //TODO: return result on error
+-                    let ah = ({ data.eax } >> 8) & 0xFF;
+-                    assert_eq!(ah, 0);
+-                } else {
+-                    ptr::write(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket, dap);
+-
+-                    let mut data = ThunkData::new();
+-                    data.eax = 0x4200;
+-                    data.edx = self.boot_disk as u32;
+-                    data.esi = DISK_ADDRESS_PACKET_ADDR as u32;
+-
+-                    data.with(self.thunk13);
+-
+-                    //TODO: return result on error
+-                    let ah = ({ data.eax } >> 8) & 0xFF;
+-                    assert_eq!(ah, 0);
+-
+-                    //TODO: check blocks transferred
+-                    // dap = ptr::read(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket);
++                let mut ah = self.read_chunk(&dap);
++                let mut attempt = 1;
++                while ah != 0 && attempt < MAX_RETRIES {
++                    log::warn!(
++                        "DiskBios: int13 read failed ah={:#04X} lba={} sectors={} attempt {}/{}, resetting disk",
++                        ah,
++                        dap.address,
++                        dap.sectors,
++                        attempt,
++                        MAX_RETRIES
++                    );
++                    self.reset_disk();
++                    ah = self.read_chunk(&dap);
++                    attempt += 1;
++                }
++                if ah != 0 {
++                    log::error!(
++                        "DiskBios: int13 read failed ah={:#04X} lba={} sectors={} after {} attempts",
++                        ah,
++                        dap.address,
++                        dap.sectors,
++                        MAX_RETRIES
++                    );
++                    return Err(Error::new(EIO));
+                 }
+ 
+                 ptr::copy(DISK_BIOS_ADDR as *const u8, chunk.as_mut_ptr(), chunk.len());

@@ -3,6 +3,10 @@ description = "Redox OS bootloader"
 
 [source]
 git = "https://github.com/redox-os/bootloader.git"
+rev = "f3d9261b5fc81418c259c5059f46ee7087e86ed8"
+patches = [
+    "bios-disk-retry.patch"
+]
 
 [build]
 template = "custom"
