@@ -13,6 +13,11 @@ common = { path = "../../common" }
 daemon = { path = "../../../daemon" }
 log.workspace = true
 pcid = { path = "../../pcid" }
+redox-scheme.workspace = true
+redox_syscall.workspace = true
+scheme-utils = { path = "../../../scheme-utils" }
+serde_json.workspace = true
+xhcid = { path = "../xhcid" }
 
 [lints]
 workspace = true

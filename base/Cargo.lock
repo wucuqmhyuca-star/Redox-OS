@@ -1597,7 +1597,7 @@ checksum = "2839e79665f131bdb5782e51f2c6c9599c133c6098982a54c794358bf432529c"
 [[package]]
 name = "orbclient"
 version = "0.4.7"
-source = "git+https://github.com/redox-os/orbclient.git#861606ee7aaca28e87dc2836f228e7b6b203dec4"
+source = "git+https://gitlab.redox-os.org/redox-os/orbclient.git#861606ee7aaca28e87dc2836f228e7b6b203dec4"
 dependencies = [
  "libc",
  "libredox 0.2.0",
@@ -1969,7 +1969,7 @@ dependencies = [
 [[package]]
 name = "redox-ioctl"
 version = "0.1.0"
-source = "git+https://github.com/redox-os/relibc.git#74b5e7e315043a21b599f271d5692727aa54f64d"
+source = "git+https://gitlab.redox-os.org/redox-os/relibc.git#74b5e7e315043a21b599f271d5692727aa54f64d"
 dependencies = [
  "drm-sys",
  "redox_syscall 0.9.5",
@@ -2570,6 +2570,11 @@ dependencies = [
  "daemon",
  "log",
  "pcid",
+ "redox-scheme",
+ "redox_syscall 0.9.5",
+ "scheme-utils",
+ "serde_json",
+ "xhcid",
 ]
 
 [[package]]
