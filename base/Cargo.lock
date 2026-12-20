@@ -22,7 +22,7 @@ dependencies = [
 [[package]]
 name = "acpi"
 version = "6.1.1"
-source = "git+https://gitlab.redox-os.org/redox-os/acpi.git?branch=redox-6.x#90cbe88e13468c7cc80a68c801a3dd2ea8f51d02"
+source = "git+https://gitlab.redox-os.org/redox-os/acpi.git?rev=90cbe88e13468c7cc80a68c801a3dd2ea8f51d02#90cbe88e13468c7cc80a68c801a3dd2ea8f51d02"
 dependencies = [
  "bit_field",
  "bitflags 2.13.2",
@@ -1597,7 +1597,7 @@ checksum = "2839e79665f131bdb5782e51f2c6c9599c133c6098982a54c794358bf432529c"
 [[package]]
 name = "orbclient"
 version = "0.4.7"
-source = "git+https://gitlab.redox-os.org/redox-os/orbclient.git#861606ee7aaca28e87dc2836f228e7b6b203dec4"
+source = "git+https://gitlab.redox-os.org/redox-os/orbclient.git?rev=861606ee7aaca28e87dc2836f228e7b6b203dec4#861606ee7aaca28e87dc2836f228e7b6b203dec4"
 dependencies = [
  "libc",
  "libredox 0.2.0",
@@ -1934,7 +1934,7 @@ dependencies = [
 [[package]]
 name = "range-alloc"
 version = "0.1.4"
-source = "git+https://github.com/jackpot51/range-alloc.git#23493c401729c9617355804d4ef6bd0ffafb0465"
+source = "git+https://github.com/jackpot51/range-alloc.git?rev=23493c401729c9617355804d4ef6bd0ffafb0465#23493c401729c9617355804d4ef6bd0ffafb0465"
 
 [[package]]
 name = "raw-cpuid"
@@ -1969,7 +1969,7 @@ dependencies = [
 [[package]]
 name = "redox-ioctl"
 version = "0.1.0"
-source = "git+https://gitlab.redox-os.org/redox-os/relibc.git#74b5e7e315043a21b599f271d5692727aa54f64d"
+source = "git+https://gitlab.redox-os.org/redox-os/relibc.git?rev=74b5e7e315043a21b599f271d5692727aa54f64d#74b5e7e315043a21b599f271d5692727aa54f64d"
 dependencies = [
  "drm-sys",
  "redox_syscall 0.9.5",
@@ -1978,7 +1978,7 @@ dependencies = [
 [[package]]
 name = "redox-log"
 version = "0.1.5"
-source = "git+https://gitlab.redox-os.org/redox-os/redox-log.git#ac8cbc40a281879f1fee77483342edcc4de89983"
+source = "git+https://gitlab.redox-os.org/redox-os/redox-log.git?rev=ac8cbc40a281879f1fee77483342edcc4de89983#ac8cbc40a281879f1fee77483342edcc4de89983"
 dependencies = [
  "chrono",
  "log",
@@ -1995,7 +1995,7 @@ checksum = "083c57139a99303d842a4cfe1f0fd6483d77d81eda1442be84bcb1a0f737ed96"
 [[package]]
 name = "redox-rings"
 version = "0.2.0"
-source = "git+https://gitlab.redox-os.org/redox-os/redox-rings.git#d787c28c2dba79b9325d2a5a3e8c96dce4ebb2eb"
+source = "git+https://gitlab.redox-os.org/redox-os/redox-rings.git?rev=d787c28c2dba79b9325d2a5a3e8c96dce4ebb2eb#d787c28c2dba79b9325d2a5a3e8c96dce4ebb2eb"
 dependencies = [
  "bitflags 2.13.2",
  "libredox 0.2.0",
@@ -2006,7 +2006,7 @@ dependencies = [
 [[package]]
 name = "redox-scheme"
 version = "0.13.0"
-source = "git+https://gitlab.redox-os.org/redox-os/redox-scheme.git#3514d5696fb8cbbe7d517d37d3074d7cd5cfdded"
+source = "git+https://gitlab.redox-os.org/redox-os/redox-scheme.git?rev=3514d5696fb8cbbe7d517d37d3074d7cd5cfdded#3514d5696fb8cbbe7d517d37d3074d7cd5cfdded"
 dependencies = [
  "libredox 0.2.0",
  "redox_syscall 0.9.5",
@@ -2093,7 +2093,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 [[package]]
 name = "rehid"
 version = "0.1.0"
-source = "git+https://gitlab.redox-os.org/redox-os/rehid.git#c4ad641276a39f8a1a717186071f9c69e2f5b216"
+source = "git+https://gitlab.redox-os.org/redox-os/rehid.git?rev=c4ad641276a39f8a1a717186071f9c69e2f5b216#c4ad641276a39f8a1a717186071f9c69e2f5b216"
 dependencies = [
  "hidreport",
  "log",

@@ -15,7 +15,7 @@ log.workspace = true
 orbclient.workspace = true
 plain.workspace = true
 redox_syscall.workspace = true
-rehid = { git = "https://gitlab.redox-os.org/redox-os/rehid.git" }
+rehid = { git = "https://gitlab.redox-os.org/redox-os/rehid.git", rev = "c4ad641276a39f8a1a717186071f9c69e2f5b216" }
 smallvec.workspace = true
 xhcid = { path = "../../usb/xhcid" }
 

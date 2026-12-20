@@ -42,7 +42,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "generic-rt"
 version = "0.1.0"
-source = "git+https://gitlab.redox-os.org/redox-os/relibc.git#fa3387834fbc884dae7243554990c62c2f20782b"
+source = "git+https://gitlab.redox-os.org/redox-os/relibc.git?rev=fa3387834fbc884dae7243554990c62c2f20782b#fa3387834fbc884dae7243554990c62c2f20782b"
 
 [[package]]
 name = "goblin"
@@ -121,7 +121,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "object"
 version = "0.36.7"
-source = "git+https://gitlab.redox-os.org/andypython/object?branch=new#da781336d847df0deb897ed1162785f6c2057c56"
+source = "git+https://gitlab.redox-os.org/andypython/object?rev=da781336d847df0deb897ed1162785f6c2057c56#da781336d847df0deb897ed1162785f6c2057c56"
 dependencies = [
  "memchr",
 ]
@@ -166,7 +166,7 @@ checksum = "083c57139a99303d842a4cfe1f0fd6483d77d81eda1442be84bcb1a0f737ed96"
 [[package]]
 name = "redox-rt"
 version = "0.1.0"
-source = "git+https://gitlab.redox-os.org/redox-os/relibc.git#fa3387834fbc884dae7243554990c62c2f20782b"
+source = "git+https://gitlab.redox-os.org/redox-os/relibc.git?rev=fa3387834fbc884dae7243554990c62c2f20782b#fa3387834fbc884dae7243554990c62c2f20782b"
 dependencies = [
  "bitflags",
  "generic-rt",

@@ -14,7 +14,7 @@ embedded-hal = { version = "0.2.7", features = ["unproven"] }
 log.workspace = true
 nb = "1.0"
 # Patched to allow for exact range allocation
-range-alloc = { git = "https://github.com/jackpot51/range-alloc.git" }
+range-alloc = { git = "https://github.com/jackpot51/range-alloc.git", rev = "23493c401729c9617355804d4ef6bd0ffafb0465" }
 void = "1.0"
 
 common = { path = "../../common" }

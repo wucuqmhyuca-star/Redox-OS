@@ -82,7 +82,7 @@ exclude = ["bootstrap"]
 # Low-level Redox OS crates should be kept in sync using workspace dependencies
 # Remember to also update bootstrap dependencies, those are not in the workspace
 [workspace.dependencies]
-acpi =  { git = "https://gitlab.redox-os.org/redox-os/acpi.git", branch = "redox-6.x" }
+acpi =  { git = "https://gitlab.redox-os.org/redox-os/acpi.git", rev = "90cbe88e13468c7cc80a68c801a3dd2ea8f51d02" }
 anyhow = "1"
 bitflags = "2"
 clap = "4"
@@ -98,19 +98,19 @@ futures = { version = "0.3", features = ["executor"] }
 libc = "0.2.181"
 log = "0.4"
 libredox = "0.2.0"
-orbclient = { git = "https://github.com/redox-os/orbclient.git" }
+orbclient = { git = "https://gitlab.redox-os.org/redox-os/orbclient.git", rev = "861606ee7aaca28e87dc2836f228e7b6b203dec4" }
 psf-rs = "2.2.0"
 parking_lot = "0.12"
 pico-args = "0.5"
 plain = "0.2.3"
 redox_event = "0.5.0"
-redox-ioctl = { git = "https://github.com/redox-os/relibc.git" }
-redox-log = { git = "https://gitlab.redox-os.org/redox-os/redox-log.git" }
+redox-ioctl = { git = "https://gitlab.redox-os.org/redox-os/relibc.git", rev = "74b5e7e315043a21b599f271d5692727aa54f64d" }
+redox-log = { git = "https://gitlab.redox-os.org/redox-os/redox-log.git", rev = "ac8cbc40a281879f1fee77483342edcc4de89983" }
 redox-path = "0.4.1"
 # redox-scheme = { version = "0.13.0", default-features = false }
-redox-scheme = { git = "https://gitlab.redox-os.org/redox-os/redox-scheme.git", default-features = false }
+redox-scheme = { git = "https://gitlab.redox-os.org/redox-os/redox-scheme.git", rev = "3514d5696fb8cbbe7d517d37d3074d7cd5cfdded", default-features = false }
 redox_syscall = { version = "0.9.5",  features = ["std"] }
-redox-rings = { git = "https://gitlab.redox-os.org/redox-os/redox-rings.git", features = ["userspace", "sync"] }
+redox-rings = { git = "https://gitlab.redox-os.org/redox-os/redox-rings.git", rev = "d787c28c2dba79b9325d2a5a3e8c96dce4ebb2eb", features = ["userspace", "sync"] }
 redox_termios = "0.1.4"
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
