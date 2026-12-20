@@ -81,7 +81,7 @@
  }
  
  impl Disk for DiskBios {
-@@ -111,46 +172,30 @@
+@@ -111,46 +172,35 @@
                      chunk.len() as u64 / BLOCK_SIZE,
                  );
  
@@ -125,14 +125,19 @@
 -
 -                    //TODO: check blocks transferred
 -                    // dap = ptr::read(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket);
++                // Copy packed fields to locals: format_args! in the
++                // log macros below would otherwise take references
++                // to packed fields (E0793).
++                let dap_address = { dap.address };
++                let dap_sectors = { dap.sectors };
 +                let mut ah = self.read_chunk(dap);
 +                let mut attempt = 1;
 +                while ah != 0 && attempt < MAX_RETRIES {
 +                    log::warn!(
 +                        "DiskBios: int13 read failed ah={:#04X} lba={} sectors={} attempt {}/{}, resetting disk",
 +                        ah,
-+                        dap.address,
-+                        dap.sectors,
++                        dap_address,
++                        dap_sectors,
 +                        attempt,
 +                        MAX_RETRIES
 +                    );
@@ -144,8 +149,8 @@
 +                    log::error!(
 +                        "DiskBios: int13 read failed ah={:#04X} lba={} sectors={} after {} attempts",
 +                        ah,
-+                        dap.address,
-+                        dap.sectors,
++                        dap_address,
++                        dap_sectors,
 +                        MAX_RETRIES
 +                    );
 +                    return Err(Error::new(EIO));
