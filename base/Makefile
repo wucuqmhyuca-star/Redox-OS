@@ -11,6 +11,9 @@ DESTDIR ?= ./sysroot
 SYSROOT ?= $(shell pwd)/target/$(TARGET)/sysroot
 TARGET_DIR = $(BUILD_DIR)/$(TARGET)/$(BUILD_TYPE)
 BUILD_FLAGS +=  --target-dir $(BUILD_DIR)
+# Pin exact Cargo.lock: unpinned git deps (redox-scheme etc.) otherwise
+# re-resolve to HEAD on lock changes and pull incompatible redox_syscall.
+BUILD_FLAGS += --locked
 
 INITFS_BINS = ipcd init logd ramfs randd udsd zerod \
 	acpid fbbootlogd hwd inputd lived \
