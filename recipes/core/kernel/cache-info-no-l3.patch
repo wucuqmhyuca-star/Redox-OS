@@ -1,0 +1,34 @@
+diff --git a/src/arch/x86_64/cache_info.rs b/src/arch/x86_64/cache_info.rs
+index c8d050d..fb53375 100644
+--- a/src/arch/x86_64/cache_info.rs
++++ b/src/arch/x86_64/cache_info.rs
+@@ -23,18 +23,20 @@ fn init_cache_info_for(percpu: &PercpuBlock) -> syscall::Result<()> {
+             1 => (),
+             2 => l2_cacheid = Some((apic_id as usize & !mask) as u32),
+             3 => l3_cacheid = Some((apic_id as usize & !mask) as u32),
+-            _ => unreachable!(),
++            // Ignore unknown/future cache levels instead of panicking.
++            _ => (),
+         }
+     }
+ 
+-    percpu
+-        .cache_info
+-        .l2_cacheid
+-        .call_once(|| l2_cacheid.unwrap());
+-    percpu
+-        .cache_info
+-        .l3_cacheid
+-        .call_once(|| l3_cacheid.unwrap());
++    // Older CPUs (e.g. Core 2 Duo) have no L3 cache, and some may not
++    // report L2 either. Fall back to the APIC id so each CPU forms its
++    // own cache domain (see init_cache_domain: siblings are grouped by
++    // equal cache id) instead of panicking on unwrap().
++    let l2_cacheid = l2_cacheid.unwrap_or(apic_id as u32);
++    let l3_cacheid = l3_cacheid.unwrap_or(l2_cacheid);
++
++    percpu.cache_info.l2_cacheid.call_once(|| l2_cacheid);
++    percpu.cache_info.l3_cacheid.call_once(|| l3_cacheid);
+ 
+     Ok(())
+ }

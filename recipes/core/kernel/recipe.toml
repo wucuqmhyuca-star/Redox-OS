@@ -3,6 +3,10 @@ description = "The Redox microkernel"
 
 [source]
 git = "https://github.com/redox-os/kernel.git"
+rev = "ded448d29c90d3d09eb4332f1c80384b285b06e1"
+patches = [
+    "cache-info-no-l3.patch"
+]
 
 [build]
 template = "custom"
