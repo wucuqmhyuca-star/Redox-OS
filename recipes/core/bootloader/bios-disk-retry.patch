@@ -37,7 +37,7 @@
 +    // One int13 read attempt for a chunk; returns AH status
 +    // (0 = success). Uses AH=0x42 EDD extended read, or
 +    // AH=0x02 CHS read when extensions are unavailable.
-+    unsafe fn read_chunk(&mut self, dap: &DiskAddressPacket) -> u32 {
++    unsafe fn read_chunk(&mut self, dap: DiskAddressPacket) -> u32 {
 +        unsafe {
 +            if let Some((_, h_max, s_max)) = self.chs_opt {
 +                let s = (dap.address % s_max as u64) + 1;
@@ -64,7 +64,7 @@
 +            } else {
 +                // Rewrite the packet each attempt: the BIOS may
 +                // modify the sector count on a failed transfer.
-+                ptr::write(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket, *dap);
++                ptr::write(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket, dap);
 +
 +                let mut data = ThunkData::new();
 +                data.eax = 0x4200;
@@ -125,7 +125,7 @@
 -
 -                    //TODO: check blocks transferred
 -                    // dap = ptr::read(DISK_ADDRESS_PACKET_ADDR as *mut DiskAddressPacket);
-+                let mut ah = self.read_chunk(&dap);
++                let mut ah = self.read_chunk(dap);
 +                let mut attempt = 1;
 +                while ah != 0 && attempt < MAX_RETRIES {
 +                    log::warn!(
@@ -137,7 +137,7 @@
 +                        MAX_RETRIES
 +                    );
 +                    self.reset_disk();
-+                    ah = self.read_chunk(&dap);
++                    ah = self.read_chunk(dap);
 +                    attempt += 1;
 +                }
 +                if ah != 0 {
