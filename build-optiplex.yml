@@ -1,0 +1,219 @@
+# Minimal Redox image for Dell OptiPlex 755 (Legacy BIOS, 2 GiB RAM,
+# USB keyboard/mouse). Native build (PODMAN_BUILD=0): GitHub-hosted
+# runners have no usable podman/fuse setup for the default container
+# route, and config/optiplex755.toml keeps the package set tiny.
+#
+# Sources: recipes + root Cargo deps repointed gitlab.redox-os.org ->
+# github.com/redox-os mirrors; base is vendored in-tree at ./base
+# (see recipes/core/base/recipe.toml). PREFIX_BINARY stays at its
+# default (1): prebuilt cross-toolchain tarballs are downloaded from
+# static.redox-os.org by mk/prefix.mk. REPO_BINARY must stay unset so
+# the vendored base (probe uhcid) is cooked from source.
+
+name: build-optiplex755
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      CARGO_BUILD_JOBS: "2"
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /usr/share/swift \
+            /usr/local/.ghcup
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      # Apt list is native_bootstrap.sh's ubuntu() list verbatim
+      # (native_bootstrap.sh:384-455, x86_64 extras included), minus
+      # the optional QEMU install. We replicate it here instead of
+      # running ./native_bootstrap.sh -d: -d is safe in an existing
+      # checkout, but the script also prompts/interacts around rustup
+      # and cargo-installs just/cbindgen from source; explicit steps
+      # below are faster and fail earlier. mk/depends.mk hard-checks
+      # rustup, cbindgen, nasm, just.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            appstream \
+            appstream-compose \
+            autoconf \
+            autoconf2.69 \
+            automake \
+            autopoint \
+            bison \
+            bsdextrautils \
+            build-essential \
+            cmake \
+            curl \
+            dos2unix \
+            doxygen \
+            expect \
+            file \
+            flex \
+            fuse3 \
+            g++ \
+            gdb-multiarch \
+            genisoimage \
+            git \
+            git-lfs \
+            gtk-doc-tools \
+            gtk-update-icon-cache \
+            help2man \
+            intltool \
+            libfuse3-dev \
+            libgdk-pixbuf2.0-bin \
+            libglib2.0-dev-bin \
+            libhtml-parser-perl \
+            libparse-yapp-perl \
+            librsvg2-common \
+            libsdl1.2-dev \
+            libsdl2-ttf-dev \
+            lzip \
+            m4 \
+            make \
+            meson \
+            nasm \
+            ninja-build \
+            patch \
+            patchelf \
+            perl \
+            pkg-config \
+            po4a \
+            protobuf-compiler \
+            python3 \
+            python3-dev \
+            python3-mako \
+            python3-venv \
+            python3-yaml \
+            rsync \
+            ruby \
+            scons \
+            ssh \
+            texinfo \
+            unifdef \
+            unzip \
+            wget \
+            xdg-utils \
+            xfonts-utils \
+            xserver-xorg-dev \
+            xutils-dev \
+            xxd \
+            zip \
+            zstd \
+            libc6-dev-i386 \
+            syslinux-utils
+
+      - name: Install Rust (stable + pinned nightly)
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl https://sh.rustup.rs -sSf | sh -s -- -y --default-toolchain stable --profile minimal
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # Default for dirs without a rust-toolchain.toml (fstools
+          # installer/redoxfs sources); the repo pins the nightly.
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          # rust-toolchain.toml: nightly-2026-05-24 + rust-src/rustfmt/clippy
+          rustup toolchain install nightly-2026-05-24 --profile minimal \
+            --component rust-src --component rustfmt --component clippy
+          rustc --version
+          cargo --version
+
+      # Same prebuilt just/cbindgen versions + URLs as
+      # podman/rustinstall.sh (native_bootstrap.sh cargo-installs
+      # just 1.50.0 / cbindgen 0.29.0 from source; prebuilt is faster).
+      - name: Install just and cbindgen (prebuilt)
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          wget -qO- "https://github.com/casey/just/releases/download/1.50.0/just-1.50.0-$(uname -m)-unknown-linux-musl.tar.gz" \
+            | tar -xz -C "$HOME/.cargo/bin" just
+          wget -qO "$HOME/.cargo/bin/cbindgen" \
+            "https://github.com/mozilla/cbindgen/releases/download/0.29.0/cbindgen-ubuntu22.04"
+          chmod +x "$HOME/.cargo/bin/cbindgen"
+          just --version
+          cbindgen --version
+          nasm --version | head -1
+
+      # Safe caches only: cargo registry/git checkouts, and the
+      # downloaded prefix toolchain tarballs (not the extracted
+      # sysroot, which embeds a relibc build + absolute paths and
+      # could go stale against a fresh relibc package).
+      - name: Cache cargo registry and git deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'base/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
+
+      - name: Cache prefix toolchain tarballs
+        uses: actions/cache@v4
+        with:
+          path: prefix/x86_64-unknown-redox/*.tar.gz
+          key: prefix-tarballs-x86_64-unknown-redox-${{ hashFiles('mk/prefix.mk', 'rust-toolchain.toml') }}
+          restore-keys: |
+            prefix-tarballs-x86_64-unknown-redox-
+
+      - name: Probe upstream reachability (log only)
+        run: |
+          for u in https://gitlab.redox-os.org/redox-os/base https://static.redox-os.org/toolchain/ https://github.com/redox-os/kernel; do
+            echo "== $u"; curl -sI --max-time 20 "$u" | head -3 || true
+          done
+
+      # FSTOOLS_NO_MOUNT=1: installer writes image without FUSE mount
+      # (mk/config.mk:187-191), safer on hosted runners.
+      - name: Build harddrive image and live ISO
+        run: make ARCH=x86_64 CONFIG_NAME=optiplex755 PODMAN_BUILD=0 FSTOOLS_NO_MOUNT=1 all live
+
+      - name: Checksums
+        if: always()
+        run: |
+          cd build/x86_64/optiplex755
+          ls -lh
+          file harddrive.img redox-live.iso || true
+          for f in harddrive.img redox-live.iso; do
+            [ -f "$f" ] && sha256sum "$f"
+          done | tee sha256sums.txt
+          df -h /
+
+      - name: Upload images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-optiplex755-${{ github.sha }}
+          path: |
+            build/x86_64/optiplex755/harddrive.img
+            build/x86_64/optiplex755/redox-live.iso
+            build/x86_64/optiplex755/sha256sums.txt
+          if-no-files-found: warn
+          retention-days: 7
