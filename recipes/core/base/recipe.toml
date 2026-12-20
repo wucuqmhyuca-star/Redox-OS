@@ -2,7 +2,11 @@
 description = "Essential system components and drivers for Redox"
 
 [source]
-git = "https://gitlab.redox-os.org/redox-os/base.git"
+# Vendored locally (private redox-base repo, upstream base main a58622db):
+# gitlab.redox-os.org is unreachable from the build VM (Cloudflare 403),
+# and the private GitHub repo cannot be cloned unauthenticated by cookbook.
+# Path is relative to the build root; keep a base checkout as sibling dir.
+path = "../base"
 
 [build]
 template = "custom"
