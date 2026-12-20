@@ -1,0 +1,247 @@
+# Desktop ISO build (CONFIG_NAME=desktop) on a GitHub-hosted runner.
+#
+# Route: Native build (PODMAN_BUILD=0). Both build routes are documented in
+# the Redox book — the Podman route (podman-build.md: `make all` with
+# PODMAN_BUILD=1) and the Native Build (building-redox.md: `.config` with
+# `PODMAN_BUILD=0`, then `make all`). The Podman route is deliberately NOT
+# used here: it requires rootless Podman (mk/podman.mk `podman run --device
+# /dev/fuse --cap-add SYS_ADMIN`), and current GitHub-hosted runners enforce
+# kernel.apparmor_restrict_unprivileged_userns=1, which breaks rootless
+# user namespaces (see also the header of build-optiplex.yml). The native
+# route is the one proven in this repo: build-optiplex755 succeeded on these
+# runners with the identical dependency/command structure below, and upstream
+# GitLab CI itself builds with PODMAN_BUILD=0 (.gitlab-ci.yml `img` job).
+#
+# Commands are taken from the book/Makefile, not invented:
+#   - dependency list: native_bootstrap.sh's ubuntu() list (replicated
+#     verbatim by build-optiplex.yml, which is green on these runners)
+#   - `make ... all`  -> build/x86_64/desktop/harddrive.img  (Makefile: all)
+#   - `make ... live` -> build/x86_64/desktop/redox-live.iso (Makefile: live)
+#   - FSTOOLS_NO_MOUNT=1: installer writes the image without FUSE
+#     (mk/config.mk FSTOOLS_NO_MOUNT / INSTALLER_OPTS --no-mount), safer on
+#     hosted runners.
+#   - CONFIG_NAME=desktop is also the default (mk/config.mk CONFIG_NAME?=desktop).
+#
+# UNVERIFIED: this workflow has never been executed by its author (no
+# runner access from the authoring sandbox). Expect the first run to be the
+# test. The full dependency set and build command are copied from the green
+# build-optiplex755 runs, but the desktop package set is larger (COSMIC,
+# installer-gui, ...) so total runtime and disk needs are extrapolated, not
+# measured.
+
+name: build-iso
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # GitHub's per-job maximum. Desktop (book reference image ~1.6 GB ISO)
+    # is expected to take longer than the ~23-33 min optiplex runs.
+    timeout-minutes: 360
+    env:
+      CARGO_BUILD_JOBS: "2"
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # Hosted runners have only ~14 GB free on /; a full desktop build
+      # needs more. Same cleanup list as the green build-optiplex755 runs.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /usr/share/swift \
+            /usr/local/.ghcup
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      # Apt list is native_bootstrap.sh's ubuntu() list verbatim
+      # (native_bootstrap.sh:384-455, x86_64 extras included), minus the
+      # optional QEMU install — replicated explicitly instead of running
+      # ./native_bootstrap.sh -d because that script is interactive around
+      # rustup/cargo-installs. mk/depends.mk hard-checks rustup, cbindgen,
+      # nasm, just.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            appstream \
+            appstream-compose \
+            autoconf \
+            autoconf2.69 \
+            automake \
+            autopoint \
+            bison \
+            bsdextrautils \
+            build-essential \
+            cmake \
+            curl \
+            dos2unix \
+            doxygen \
+            expect \
+            file \
+            flex \
+            fuse3 \
+            g++ \
+            gdb-multiarch \
+            genisoimage \
+            git \
+            git-lfs \
+            gtk-doc-tools \
+            gtk-update-icon-cache \
+            help2man \
+            intltool \
+            libfuse3-dev \
+            libgdk-pixbuf2.0-bin \
+            libglib2.0-dev-bin \
+            libhtml-parser-perl \
+            libparse-yapp-perl \
+            librsvg2-common \
+            libsdl1.2-dev \
+            libsdl2-ttf-dev \
+            lzip \
+            m4 \
+            make \
+            meson \
+            nasm \
+            ninja-build \
+            patch \
+            patchelf \
+            perl \
+            pkg-config \
+            po4a \
+            protobuf-compiler \
+            python3 \
+            python3-dev \
+            python3-mako \
+            python3-venv \
+            python3-yaml \
+            rsync \
+            ruby \
+            scons \
+            ssh \
+            texinfo \
+            unifdef \
+            unzip \
+            wget \
+            xdg-utils \
+            xfonts-utils \
+            xserver-xorg-dev \
+            xutils-dev \
+            xxd \
+            zip \
+            zstd \
+            libc6-dev-i386 \
+            syslinux-utils
+
+      - name: Install Rust (stable + pinned nightly)
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl https://sh.rustup.rs -sSf | sh -s -- -y --default-toolchain stable --profile minimal
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # Default for dirs without a rust-toolchain.toml (fstools
+          # installer/redoxfs sources); the repo pins the nightly.
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          # rust-toolchain.toml: nightly-2026-05-24 + rust-src/rustfmt/clippy
+          rustup toolchain install nightly-2026-05-24 --profile minimal \
+            --component rust-src --component rustfmt --component clippy
+          rustc --version
+          cargo --version
+
+      # Same prebuilt just/cbindgen versions + URLs as
+      # podman/rustinstall.sh (native_bootstrap.sh cargo-installs
+      # just 1.50.0 / cbindgen 0.29.0 from source; prebuilt is faster).
+      - name: Install just and cbindgen (prebuilt)
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          wget -qO- "https://github.com/casey/just/releases/download/1.50.0/just-1.50.0-$(uname -m)-unknown-linux-musl.tar.gz" \
+            | tar -xz -C "$HOME/.cargo/bin" just
+          wget -qO "$HOME/.cargo/bin/cbindgen" \
+            "https://github.com/mozilla/cbindgen/releases/download/0.29.0/cbindgen-ubuntu22.04"
+          chmod +x "$HOME/.cargo/bin/cbindgen"
+          just --version
+          cbindgen --version
+          nasm --version | head -1
+
+      # Safe caches only (same keys as build-optiplex755 so both workflows
+      # share them): cargo registry/git checkouts, and the downloaded
+      # prefix toolchain tarballs — NOT the extracted sysroot, which
+      # embeds a relibc build + absolute paths and could go stale against
+      # a fresh relibc package.
+      - name: Cache cargo registry and git deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'base/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
+
+      - name: Cache prefix toolchain tarballs
+        uses: actions/cache@v4
+        with:
+          path: prefix/x86_64-unknown-redox/*.tar.gz
+          key: prefix-tarballs-x86_64-unknown-redox-${{ hashFiles('mk/prefix.mk', 'rust-toolchain.toml') }}
+          restore-keys: |
+            prefix-tarballs-x86_64-unknown-redox-
+
+      - name: Probe upstream reachability (log only)
+        run: |
+          for u in https://gitlab.redox-os.org/redox-os/base https://static.redox-os.org/toolchain/ https://github.com/redox-os/kernel; do
+            echo "== $u"; curl -sI --max-time 20 "$u" | head -3 || true
+          done
+
+      # `all` builds build/x86_64/desktop/harddrive.img; `live` builds
+      # build/x86_64/desktop/redox-live.iso (Makefile targets `all`, `live`).
+      # tee captures the full build log; GitHub's default bash shell runs
+      # with -o pipefail, so make's exit status is preserved.
+      - name: Build desktop image and live ISO
+        run: |
+          make ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 FSTOOLS_NO_MOUNT=1 all live 2>&1 | tee build-iso.log
+
+      - name: Print ISO size
+        if: always()
+        run: |
+          cd build/x86_64/desktop || exit 0
+          ls -lh
+          if [ -f redox-live.iso ]; then
+            echo "redox-live.iso size: $(stat -c '%s' redox-live.iso) bytes ($(du -h redox-live.iso | cut -f1))"
+          fi
+          if [ -f harddrive.img ]; then
+            echo "harddrive.img size: $(stat -c '%s' harddrive.img) bytes ($(du -h harddrive.img | cut -f1))"
+          fi
+          for f in redox-live.iso harddrive.img; do
+            [ -f "$f" ] && sha256sum "$f"
+          done | tee sha256sums.txt
+          df -h /
+
+      - name: Upload ISO and build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-desktop-iso-${{ github.sha }}
+          path: |
+            build/x86_64/desktop/redox-live.iso
+            build/x86_64/desktop/sha256sums.txt
+            build-iso.log
+          if-no-files-found: warn
+          retention-days: 7
