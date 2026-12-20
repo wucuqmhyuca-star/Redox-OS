@@ -50,6 +50,15 @@ jobs:
     env:
       CARGO_BUILD_JOBS: "2"
       DEBIAN_FRONTEND: noninteractive
+      # Fix 1 (audit4-b): host gcc on current runners defaults to C23,
+      # where `typedef bool` is illegal — bash's Makefile compiles
+      # builtins/mkbuiltins.c with CC_FOR_BUILD (configure defaults it
+      # to plain `gcc`), which failed run #1. Exporting the variable
+      # here reaches the recipe script: cookbook (src/cook/cook_build.rs)
+      # builds its Command with env inheritance and redoxer's `env`
+      # (src/env.rs) never touches CC_FOR_BUILD; bash's configure only
+      # applies its default when the variable is unset.
+      CC_FOR_BUILD: "gcc -std=gnu17"
     steps:
       # Hosted runners have only ~14 GB free on /; a full desktop build
       # needs more. Same cleanup list as the green build-optiplex755 runs.
@@ -148,6 +157,9 @@ jobs:
             zstd \
             libc6-dev-i386 \
             syslinux-utils
+          # Fix 1: record the exact host compiler the job will use.
+          gcc --version | head -1
+          echo "CC_FOR_BUILD=${CC_FOR_BUILD:-<unset>}"
 
       - name: Install Rust (stable + pinned nightly)
         run: |
@@ -210,38 +222,91 @@ jobs:
             echo "== $u"; curl -sI --max-time 20 "$u" | head -3 || true
           done
 
+      # Fix 2 (audit5-e): cheap canary — cook ONLY bash (the recipe that
+      # failed in run #1) before attempting the full desktop build, so a
+      # host-toolchain breakage fails within minutes instead of after a
+      # full prefix+cook run. `r.bash` = mk/repo.mk r.% rule (prefix +
+      # fstools + cook bash with its recipe deps); the full build below
+      # reuses everything cooked here.
+      - name: "Fast check: cook bash (host toolchain canary)"
+        run: |
+          set -euo pipefail
+          gcc --version | head -1
+          echo "CC_FOR_BUILD=${CC_FOR_BUILD:-<unset>}"
+          make ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 FSTOOLS_NO_MOUNT=1 r.bash
+
       # `all` builds build/x86_64/desktop/harddrive.img; `live` builds
       # build/x86_64/desktop/redox-live.iso (Makefile targets `all`, `live`).
-      # tee captures the full build log; GitHub's default bash shell runs
-      # with -o pipefail, so make's exit status is preserved.
+      # `set -euo pipefail` is REQUIRED: GitHub's default run shell is
+      # `bash -e` WITHOUT pipefail, so `make | tee` alone masks make's
+      # failure — run #1 (50673276318) stayed green on
+      # `cook bash - failed` / `make: *** Error 2`. The validation below
+      # makes a missing or truncated ISO fail the job even if make were
+      # to return0.
       - name: Build desktop image and live ISO
         run: |
+          set -euo pipefail
           make ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 FSTOOLS_NO_MOUNT=1 all live 2>&1 | tee build-iso.log
+          ISO=build/x86_64/desktop/redox-live.iso
+          if [ ! -f "$ISO" ]; then
+            echo "::error::make finished but $ISO does not exist — treating the build as failed"
+            exit 1
+          fi
+          SIZE=$(stat -c '%s' "$ISO")
+          if [ "$SIZE" -lt 500000000 ]; then
+            echo "::error::$ISO is only $SIZE bytes (< 500 MB) — treating the build as failed"
+            exit 1
+          fi
+          echo "validated: $ISO = $SIZE bytes"
+          echo "- redox-live.iso: $SIZE bytes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Print ISO size
         if: always()
         run: |
-          cd build/x86_64/desktop || exit 0
+          set -euo pipefail
+          DIR=build/x86_64/desktop
+          if [ ! -d "$DIR" ]; then
+            echo "output directory $DIR does not exist (build failed before producing it)"
+            echo "- no ISO: output directory missing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cd "$DIR"
           ls -lh
-          if [ -f redox-live.iso ]; then
-            echo "redox-live.iso size: $(stat -c '%s' redox-live.iso) bytes ($(du -h redox-live.iso | cut -f1))"
-          fi
-          if [ -f harddrive.img ]; then
-            echo "harddrive.img size: $(stat -c '%s' harddrive.img) bytes ($(du -h harddrive.img | cut -f1))"
-          fi
+          : > sha256sums.txt
           for f in redox-live.iso harddrive.img; do
-            [ -f "$f" ] && sha256sum "$f"
-          done | tee sha256sums.txt
+            if [ -f "$f" ]; then
+              echo "$f: $(stat -c '%s' "$f") bytes"
+              sha256sum "$f" >> sha256sums.txt
+            fi
+          done
+          if [ -s sha256sums.txt ]; then
+            echo "sha256sums.txt:"
+            cat sha256sums.txt
+          else
+            echo "sha256sums.txt: no image files present to checksum"
+          fi
           df -h /
 
-      - name: Upload ISO and build log
+      # Split uploads: the log is ALWAYS uploaded (it was the only
+      # surviving evidence of run #1), while the ISO artifact is only
+      # attempted when the job succeeded — i.e. exactly when the
+      # validation above has proven it exists and is >= 500 MB.
+      - name: Upload build log
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-iso-log-${{ github.sha }}
+          path: build-iso.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload ISO
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: redox-desktop-iso-${{ github.sha }}
           path: |
             build/x86_64/desktop/redox-live.iso
             build/x86_64/desktop/sha256sums.txt
-            build-iso.log
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
