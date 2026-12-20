@@ -1,0 +1,36 @@
+# OptiPlex 755 configuration — Dell OptiPlex 755, Legacy BIOS, 2 GiB RAM,
+# USB keyboard/mouse (UHCI/EHCI only, no xHCI, no PS/2).
+#
+# Smallest bootable set: everything in base.toml (base incl. drivers +
+# probe uhcid, bootloader with BIOS+UEFI artifacts, kernel, libgcc,
+# libstdcxx, netdb, netutils, relibc, userutils, uutils; base pulls in
+# redoxfs, uutils pulls in libonig) plus ion only.
+#
+# Dropped vs minimal.toml, to cut build time / image size for a first
+# hardware probe: ca-certificates, coreutils, extrautils, pkgutils,
+# kibi, uutils-grep, uutils-procps. None is needed to boot to a shell;
+# add back once USB input works. Note the 40_pkg_trigger init file from
+# minimal.toml is therefore also omitted (no pkgutils to trigger).
+
+include = ["base.toml"]
+
+# General settings
+[general]
+# Filesystem size in MiB. minimal.toml uses 196; 256 leaves headroom for
+# logs/driver probing on the 500 GB disk without bloating the artifact.
+filesystem_size = 256
+
+# Package settings
+[packages]
+# Required: base.toml sets shell = "/usr/bin/ion" for root and user,
+# so without ion there is no login shell.
+ion = {}
+
+# Kept from minimal.toml: switch the console to the second input device
+# (USB keyboard via inputd) so login is reachable on the 755.
+[[files]]
+path = "/usr/lib/init.d/30_console_switch"
+data = """
+requires_weak 30_console.target
+inputd -A 2
+"""

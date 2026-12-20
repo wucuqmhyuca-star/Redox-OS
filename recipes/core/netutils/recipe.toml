@@ -2,7 +2,7 @@
 description = "Basic command-line networking utilities"
 
 [source]
-git = "https://gitlab.redox-os.org/redox-os/netutils.git"
+git = "https://github.com/redox-os/netutils.git"
 
 [build]
 template = "cargo"

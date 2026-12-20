@@ -1,0 +1,24 @@
+[package]
+name = "driver-graphics"
+description = "Shared video and graphics code library"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+drm-fourcc.workspace = true
+drm-sys.workspace = true
+display-types.workspace = true
+piaf.workspace = true
+log.workspace = true
+redox-ioctl.workspace = true
+redox-scheme.workspace = true
+scheme-utils = { path = "../../../scheme-utils" }
+redox_syscall.workspace = true
+libredox.workspace = true
+
+common = { path = "../../common" }
+graphics-ipc = { path = "../graphics-ipc"}
+inputd = { path = "../../inputd" }
+
+[lints]
+workspace = true

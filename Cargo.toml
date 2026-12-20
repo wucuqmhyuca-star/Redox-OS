@@ -39,12 +39,12 @@ globset = "0.4"
 libc = "0.2"
 ignore = "0.4"
 object = { version = "0.38", features = ["build_core"] }
-pkgar = { git = "https://gitlab.redox-os.org/redox-os/pkgutils.git" }
-pkgar-core = { git = "https://gitlab.redox-os.org/redox-os/pkgutils.git" }
-pkgar-keys = { git = "https://gitlab.redox-os.org/redox-os/pkgutils.git" }
-redox-pkg = { git = "https://gitlab.redox-os.org/redox-os/pkgutils.git", default-features = false }
-redox_installer = { git = "https://gitlab.redox-os.org/redox-os/installer.git", default-features = false }
-redoxer = { git = "https://gitlab.redox-os.org/redox-os/redoxer.git", default-features = false }
+pkgar = { git = "https://github.com/redox-os/pkgutils.git" }
+pkgar-core = { git = "https://github.com/redox-os/pkgutils.git" }
+pkgar-keys = { git = "https://github.com/redox-os/pkgutils.git" }
+redox-pkg = { git = "https://github.com/redox-os/pkgutils.git", default-features = false }
+redox_installer = { git = "https://github.com/redox-os/installer.git", default-features = false }
+redoxer = { git = "https://github.com/redox-os/redoxer.git", default-features = false }
 regex = "1.11"
 serde = { version = "1", features = ["derive"] }
 termion = "4"

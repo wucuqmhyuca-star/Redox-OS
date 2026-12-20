@@ -2,7 +2,7 @@
 description = "Redox POSIX/C Standard Library"
 
 [source]
-git = "https://gitlab.redox-os.org/redox-os/relibc.git"
+git = "https://github.com/redox-os/relibc.git"
 
 [build]
 template = "custom"

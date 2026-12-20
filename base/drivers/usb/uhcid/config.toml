@@ -1,0 +1,6 @@
+[[drivers]]
+name = "UHCI"
+class = 0x0C
+subclass = 0x03
+interface = 0x00
+command = ["uhcid"]
